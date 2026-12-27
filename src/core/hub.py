@@ -49,6 +49,8 @@ REQUIRED_CUDA_BACKEND_DLL = "ggml-cuda.dll"
 REQUIRED_VULKAN_DLL = "ggml-vulkan.dll"
 REQUIRED_GGML_DLLS = ("ggml.dll", "ggml-base.dll", "ggml-cuda.dll", "llama.dll")
 REQUIRED_CUDA_DLL = "cublas64_12.dll"
+EXPECTED_CUDA_MAJOR = "12"
+_CUDA_RUNTIME_DLL_RE = re.compile(r"^(?:cublas64_|cublasLt64_|cudart64_)(\d+)\.dll$", re.IGNORECASE)
 GGML_PROBE_JSON_PREFIX = "JAV_SUB_GGML_DEVICES_JSON:"
 _LIST_DEVICE_RE = re.compile(
     r"^\s*((?:CUDA|Vulkan)\d+)\s*:\s*(.+?)\s*\((\d+)\s*MiB,\s*(\d+)\s*MiB\s+free\)",
@@ -966,6 +968,24 @@ def select_runtime_spec(
     return (PINNED_CUDA124_RUNTIME, gpus)
 
 
+def _has_conflicting_cuda_runtime(runtime_dir: Path) -> bool:
+    """Return True when the runtime dir carries CUDA runtime DLLs from another major version.
+
+    A runtime extracted from a different CUDA toolkit variant (e.g. the CUDA 13.5 build
+    of the same llama.cpp tag) ships a ``ggml-cuda.dll`` linked against another cuBLAS
+    major.  Mixing that backend with the pinned CUDA 12.4 cudart makes the backend DLL
+    fail to load, so the probe reports zero GPUs.  Such a directory must be reinstalled
+    from scratch instead of patched in place.
+    """
+    if not runtime_dir.is_dir():
+        return False
+    for item in runtime_dir.iterdir():
+        match = _CUDA_RUNTIME_DLL_RE.match(item.name)
+        if match and match.group(1) != EXPECTED_CUDA_MAJOR:
+            return True
+    return False
+
+
 def _runtime_missing_reason(
     runtime_dir: Path,
     *,
@@ -987,6 +1007,9 @@ def _runtime_missing_reason(
             meta_backend = str(meta.get("backend") or "").strip().lower()
             if meta_backend and meta_backend != backend:
                 return "backend_mismatch"
+            meta_cuda_major = str(meta.get("cuda_major") or "").strip()
+            if backend == "cuda" and meta_cuda_major and meta_cuda_major != EXPECTED_CUDA_MAJOR:
+                return "cuda_variant_mismatch"
         except (OSError, ValueError):
             return "corrupt_meta"
     if os.name == "nt":
@@ -998,8 +1021,11 @@ def _runtime_missing_reason(
             return "missing_ggml_dlls"
         if require_ggml_dlls and not all((runtime_dir / dll).is_file() for dll in REQUIRED_BASE_GGML_DLLS):
             return "missing_ggml_dlls"
-        if backend == "cuda" and not (runtime_dir / REQUIRED_CUDA_DLL).is_file():
-            return "missing_cudart"
+        if backend == "cuda":
+            if _has_conflicting_cuda_runtime(runtime_dir):
+                return "cuda_variant_mismatch"
+            if not (runtime_dir / REQUIRED_CUDA_DLL).is_file():
+                return "missing_cudart"
     return None
 
 
@@ -1464,6 +1490,7 @@ def ensure_llama_runtime(
                 "version": spec.version,
                 "tag": spec.tag,
                 "backend": spec.backend,
+                "cuda_major": EXPECTED_CUDA_MAJOR if spec.backend == "cuda" else "",
                 "cudart_installed": spec.backend == "cuda",
                 "installed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 "devices": devices,

@@ -115,6 +115,7 @@ jobs:
             "Based on upstream v1.1.11 with llama.cpp b12977 Windows CUDA 12.4 runtime (includes Volta sm_70 PTX),",
             "fixing 'no kernel image is available for execution on the device' on Tesla V100. Update source points to this fork.",
             "",
+            "- Fix: detect stale CUDA 13.x runtime left by older versions and force a full CUDA 12.4 reinstall instead of mixing cu12 cudart with the cu13 backend",
             "- Driver: CUDA 12.4 or newer (including 581.80 / CUDA 13.0)",
             "- Runtime: auto-downloaded on first run (b12977 CUDA 12.4 main + cudart bundles, ~767 MB)",
             "- DLLs: cublas64_12.dll / cublasLt64_12.dll / cudart64_12.dll",

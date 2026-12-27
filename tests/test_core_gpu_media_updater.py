@@ -1520,6 +1520,140 @@ def test_hub_vulkan_runtime_selection_legacy_cuda_compat_and_install(
     assert hub_mod.check_llama_runtime_ready(ws, snap) == (True, None)
 
 
+def test_hub_cuda_variant_mismatch_forces_full_reinstall(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import io
+    import os
+    import zipfile
+
+    import httpx
+
+    from core import hub as hub_mod
+    from core.gpu import GpuDeviceInfo
+    from core.settings import SettingsManager
+
+    ws = WorkspacePaths(tmp_path / "hub_cuda_ws")
+    ws.ensure_runtime_dirs()
+    settings = SettingsManager(ws)
+    rt_dir = ws.runtime_llama_dir
+    rt_dir.mkdir(parents=True, exist_ok=True)
+    server_name = "llama-server.exe" if os.name == "nt" else "llama-server"
+
+    # 1. Stale runtime left over from the CUDA 13.5 variant of the same llama.cpp tag:
+    #    install-meta has no `cuda_major`, and only cu13 DLLs are present.
+    (rt_dir / server_name).write_bytes(b"old-srv")
+    for dll in (
+        "ggml.dll",
+        "ggml-base.dll",
+        "ggml-cuda.dll",
+        "llama.dll",
+        "cublas64_13.dll",
+        "cublasLt64_13.dll",
+        "cudart64_13.dll",
+    ):
+        (rt_dir / dll).write_bytes(b"old-dll")
+    legacy_meta = {
+        "version": hub_mod.PINNED_LLAMACPP_VERSION,
+        "tag": hub_mod.PINNED_LLAMACPP_ABI_TAG,
+        "backend": "cuda",
+        "cudart_installed": True,
+    }
+    (rt_dir / "install-meta.json").write_text(json.dumps(legacy_meta), encoding="utf-8")
+    if os.name == "nt":
+        assert hub_mod._runtime_missing_reason(rt_dir, backend="cuda") == "cuda_variant_mismatch"
+        assert hub_mod._runtime_missing_reason(rt_dir, backend="vulkan") == "backend_mismatch"
+
+    # 2. Explicit metadata from another CUDA major is rejected on every platform.
+    (rt_dir / "install-meta.json").write_text(
+        json.dumps({**legacy_meta, "cuda_major": "13"}),
+        encoding="utf-8",
+    )
+    assert hub_mod._runtime_missing_reason(rt_dir, backend="cuda") == "cuda_variant_mismatch"
+
+    # 3. A mismatched variant must trigger a full reinstall (fresh archive + cudart),
+    #    not an in-place cudart patch that would keep the old cu13 ggml-cuda.dll.
+    core_buf = io.BytesIO()
+    with zipfile.ZipFile(core_buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr(server_name, b"new-srv")
+        for dll in ("ggml.dll", "ggml-base.dll", "ggml-cuda.dll", "llama.dll"):
+            zf.writestr(dll, b"new-dll")
+    core_bytes = core_buf.getvalue()
+
+    cudart_buf = io.BytesIO()
+    with zipfile.ZipFile(cudart_buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for dll in ("cublas64_12.dll", "cublasLt64_12.dll", "cudart64_12.dll"):
+            zf.writestr(dll, b"cu12-dll")
+    cudart_bytes = cudart_buf.getvalue()
+
+    fake_cuda_spec = hub_mod.PinnedRuntimeSpec(
+        version=hub_mod.PINNED_LLAMACPP_VERSION,
+        tag=hub_mod.PINNED_LLAMACPP_ABI_TAG,
+        archive_name="llama-b12977-bin-win-cuda-12.4-x64.zip",
+        archive_url="https://mock.local/llama-b12977-bin-win-cuda-12.4-x64.zip",
+        archive_sha256=hashlib.sha256(core_bytes).hexdigest(),
+        cudart_name="cudart-llama-bin-win-cuda-12.4-x64.zip",
+        cudart_url="https://mock.local/cudart-llama-bin-win-cuda-12.4-x64.zip",
+        cudart_sha256=hashlib.sha256(cudart_bytes).hexdigest(),
+        backend="cuda",
+        required_backend_dll=hub_mod.REQUIRED_CUDA_BACKEND_DLL,
+    )
+    monkeypatch.setattr(hub_mod, "PINNED_CUDA124_RUNTIME", fake_cuda_spec)
+
+    cuda_gpu = GpuDeviceInfo(
+        index=0,
+        name="Tesla V100-SXM2-16GB",
+        total_mb=16242,
+        free_mb=15924,
+        used_mb=318,
+        backend="cuda",
+        vendor="nvidia",
+    )
+    monkeypatch.setattr(hub_mod, "probe_gpus", lambda _snap=None: [cuda_gpu])
+
+    downloaded_urls: list[str] = []
+
+    def _mock_handler(req: httpx.Request) -> httpx.Response:
+        downloaded_urls.append(str(req.url))
+        if str(req.url) == fake_cuda_spec.archive_url:
+            return httpx.Response(200, content=core_bytes, headers={"Content-Length": str(len(core_bytes))})
+        if str(req.url) == fake_cuda_spec.cudart_url:
+            return httpx.Response(200, content=cudart_bytes, headers={"Content-Length": str(len(cudart_bytes))})
+        return httpx.Response(404)
+
+    monkeypatch.setattr(
+        hub_mod,
+        "build_sync_http_client",
+        lambda *_a, **_kw: httpx.Client(transport=httpx.MockTransport(_mock_handler)),
+    )
+    fake_devs = [
+        {
+            "name": "CUDA0",
+            "description": "Tesla V100-SXM2-16GB",
+            "type": 1,
+            "backend": "cuda",
+            "total_mb": 16242,
+            "free_mb": 15924,
+        }
+    ]
+    monkeypatch.setattr(hub_mod, "probe_ggml_discrete_gpus", lambda _rt_dir, **_kw: (fake_devs, "CUDA0"))
+
+    installed = hub_mod.ensure_llama_runtime(ws, settings.current(), require_ggml_dlls=True)
+    assert installed == rt_dir
+    assert fake_cuda_spec.archive_url in downloaded_urls
+    if os.name == "nt":
+        assert fake_cuda_spec.cudart_url in downloaded_urls
+        assert (rt_dir / "cublas64_12.dll").is_file()
+        assert not (rt_dir / "cublas64_13.dll").exists()
+        assert not (rt_dir / "cublasLt64_13.dll").exists()
+        assert not (rt_dir / "cudart64_13.dll").exists()
+    assert (rt_dir / "ggml-cuda.dll").read_bytes() == b"new-dll"
+    meta = json.loads((rt_dir / "install-meta.json").read_text(encoding="utf-8"))
+    assert meta["backend"] == "cuda"
+    assert meta["cuda_major"] == "12"
+    assert hub_mod._runtime_missing_reason(rt_dir, backend="cuda") is None
+
+
 def test_download_progress_logger_xet_dual_progress_throttle_retry_cancel_and_bg_wait(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
