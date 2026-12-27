@@ -1,0 +1,133 @@
+name: Build Windows Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag (blank = v<version from pyproject.toml>)'
+        required: false
+        type: string
+        default: ''
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish Windows release
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHONIOENCODING: utf-8
+      PYTHONDONTWRITEBYTECODE: '1'
+      CUDA_VISIBLE_DEVICES: ''
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      HF_TOKEN: ''
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          version: '0.13.7'
+          python-version: '3.14.6'
+          enable-cache: false
+
+      - name: Install FFmpeg
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'ffmpeg-release-essentials.zip'
+          $dir = Join-Path $env:RUNNER_TEMP 'ffmpeg'
+          for ($i = 0; $i -lt 3; $i++) {
+            try {
+              Invoke-WebRequest -Uri 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' -OutFile $zip -UseBasicParsing
+              break
+            } catch {
+              if ($i -eq 2) { throw }
+            }
+          }
+          Expand-Archive -LiteralPath $zip -DestinationPath $dir -Force
+          $ffmpeg = Get-ChildItem -Path $dir -Recurse -Filter 'ffmpeg.exe' | Select-Object -First 1
+          if (-not $ffmpeg) { throw 'ffmpeg.exe not found in extracted archive' }
+          "FFMPEG_BIN=$($ffmpeg.DirectoryName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Build Windows release assets
+        run: |
+          .\packaging\build_setup.ps1 -Clean -RequireClean -BundleUv `
+            -FfmpegExe (Join-Path $env:FFMPEG_BIN 'ffmpeg.exe') `
+            -FfprobeExe (Join-Path $env:FFMPEG_BIN 'ffprobe.exe')
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jav-sub-windows-release
+          path: dist/release-assets/release-*/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Resolve release metadata
+        id: meta
+        run: |
+          $m = Select-String -Path 'pyproject.toml' -Pattern '^version\s*=\s*"([^"]+)"'
+          if (-not $m) { throw 'version not found in pyproject.toml' }
+          $version = $m.Matches[0].Groups[1].Value
+          $tag = '${{ inputs.tag_name }}'
+          if (-not $tag) {
+            if ($env:GITHUB_REF -like 'refs/tags/*') {
+              $tag = $env:GITHUB_REF_NAME
+            } else {
+              $tag = "v$version"
+            }
+          }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $assetDir = Get-ChildItem -Path 'dist/release-assets' -Directory -Filter 'release-*' |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1
+          if (-not $assetDir) { throw 'No release asset directory found' }
+          $assets = @($assetDir | Get-ChildItem -File | ForEach-Object { $_.FullName })
+          if ($assets.Count -lt 5) { throw "Expected at least 5 release assets, got $($assets.Count)" }
+          $notesLines = @(
+            "## jav-sub v$env:RELEASE_VERSION - CUDA 12.4 / Tesla V100 compatible",
+            "",
+            "Based on upstream v1.1.11 with llama.cpp b12977 Windows CUDA 12.4 runtime (includes Volta sm_70 PTX),",
+            "fixing 'no kernel image is available for execution on the device' on Tesla V100. Update source points to this fork.",
+            "",
+            "- Driver: CUDA 12.4 or newer (including 581.80 / CUDA 13.0)",
+            "- Runtime: auto-downloaded on first run (b12977 CUDA 12.4 main + cudart bundles, ~767 MB)",
+            "- DLLs: cublas64_12.dll / cublasLt64_12.dll / cudart64_12.dll",
+            "- Built in the cloud via GitHub Actions (windows-2025)",
+            ""
+          )
+          $notes = $notesLines -join "`n"
+          $notesPath = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          [IO.File]::WriteAllText($notesPath, $notes, [Text.UTF8Encoding]::new($false))
+          $existing = gh release view $env:RELEASE_TAG --json name 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $env:RELEASE_TAG @assets --clobber
+          } else {
+            gh release create $env:RELEASE_TAG @assets --title "v$env:RELEASE_VERSION CUDA 12.4 / V100" --notes-file $notesPath
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
