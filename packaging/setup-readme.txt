@@ -71,7 +71,7 @@ https://developer.microsoft.com/en-us/microsoft-edge/webview2/
 --------
 
 * 请解压到普通可写目录并预留约 10 GB 空间，勿放在 C:\Program Files。
-* 需要 NVIDIA 独立显卡（驱动支持 CUDA 13）或 AMD 独立显卡（Vulkan，实验性支持）；
+* 需要 NVIDIA 独立显卡（驱动支持 CUDA 12.4 及以上，含 Volta sm_70 / Tesla V100）或 AMD 独立显卡（Vulkan，实验性支持）；
   语音识别最低 4 GB 物理显存，搭配本地翻译推荐 >= 8 GB 显存。
 * 反馈问题时可提供 logs\ 下对应的 .run.log、app-<PID>.log 或 asr-worker-*.log 片段，
   请勿附带 API Key 或 config\config.json。

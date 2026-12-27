@@ -4,7 +4,7 @@
 
 [**⬇ 下载 Windows 发布包**](https://github.com/jaykwok/jav-sub/releases/latest/download/jav-sub-windows-x64.zip) · [版本说明](https://github.com/jaykwok/jav-sub/releases/latest) · [快速开始](#快速开始) · [翻译模式](#选择翻译模式) · [升级与模型更新](#升级与模型更新) · [常见问题](#常见问题)
 
-> **适用环境**：Windows 10/11 + NVIDIA（CUDA 13）或 AMD（Vulkan，实验性支持）独立显卡（推荐 ≥ 8 GB 显存）。字幕默认保存到视频所在目录。
+> **适用环境**：Windows 10/11 + NVIDIA（CUDA 12.4 及以上，含 Volta sm_70 / Tesla V100）或 AMD（Vulkan，实验性支持）独立显卡（推荐 ≥ 8 GB 显存）。字幕默认保存到视频所在目录。
 
 如果 `jav-sub` 对你有帮助，欢迎点击页面右上角的 **Star** 支持一下！
 
@@ -19,7 +19,7 @@
 | 项目 | 要求 |
 | --- | --- |
 | **系统** | Windows 10 / 11（64 位） |
-| **显卡** | NVIDIA 独立显卡（驱动支持 CUDA 13）或 AMD 独立显卡（Vulkan，实验性支持），推荐 **8 GB 及以上显存**（仅语音识别最低 4 GB 物理显存） |
+| **显卡** | NVIDIA 独立显卡（驱动支持 CUDA 12.4 及以上，含 Volta sm_70 / Tesla V100）或 AMD 独立显卡（Vulkan，实验性支持），推荐 **8 GB 及以上显存**（仅语音识别最低 4 GB 物理显存） |
 | **磁盘** | 解压到普通可写目录（勿放 `C:\Program Files`），预留约 **10 GB** 空间 |
 | **网络** | 首次安装依赖与下载模型需联网（建议准备代理）；API 翻译全程需联网 |
 
@@ -152,7 +152,7 @@ flowchart TD
 | --- | --- |
 | 程序打不开或环境异常 | 双击 `jav-sub-cli.cmd`（或在终端运行 `.\jav-sub-cli.cmd --doctor`）自检修复，见 [启动与下载](docs/ADVANCED.md#启动与下载) |
 | 下载慢或连接超时 | 在左侧「网络代理」填写代理并测试，或运行 `.\jav-sub-cli.cmd --proxy <地址>`，见 [启动与下载](docs/ADVANCED.md#启动与下载) |
-| 显卡不可用或显存不足 | 关闭占显存的程序、更新 NVIDIA（CUDA 13）或 AMD（Adrenalin Vulkan）驱动（推荐 ≥ 8 GB 显存），见 [显卡与取消](docs/ADVANCED.md#显卡与取消) |
+| 显卡不可用或显存不足 | 关闭占显存的程序、更新 NVIDIA（CUDA 12.4 及以上）或 AMD（Adrenalin Vulkan）驱动（推荐 ≥ 8 GB 显存），见 [显卡与取消](docs/ADVANCED.md#显卡与取消) |
 | API 报错或模型不可用 | 检查 Key、Base URL 与 `/chat/completions` 接口支持，见 [API 翻译](docs/ADVANCED.md#api-翻译) |
 | 译文有明显偏差 | 可切换翻译风格、微调默认部位译词或添加自定义术语表，或改用 [API 翻译](#api-翻译openai-兼容) |
 | 卡在「停止中」或提示 GPU 未释放 | 按顶部提示条等待清理，必要时点「重新检查」或「重试清理」，见 [显卡与取消](docs/ADVANCED.md#显卡与取消) |

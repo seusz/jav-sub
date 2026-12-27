@@ -88,7 +88,7 @@ API 翻译与本地翻译均按批处理，遇到空译文、原文回显、假�
 
 默认使用本地翻译后端（`TRANSLATION_BACKEND=llamacpp`，搭配 `Hy-MT3-7B Q4`）：
 
-- **共享推理运行库**：MOSS 语音识别与本地翻译共用 `./models/runtime/llama-cpp/` 下的官方 Windows x64 `llama.cpp`（`b12977`）运行库；缺失时按显卡自动下载——NVIDIA 显卡使用 CUDA 13.5 及配套 `cudart` DLL（约 630 MB），AMD 显卡使用 Vulkan 运行库（约 37 MB）。
+- **共享推理运行库**：MOSS 语音识别与本地翻译共用 `./models/runtime/llama-cpp/` 下的官方 Windows x64 `llama.cpp`（`b12977`）运行库；缺失时按显卡自动下载——NVIDIA 显卡使用 CUDA 12.4 及配套 `cudart` DLL（约 767 MB，包含 Volta sm_70 / Tesla V100 所需 kernel），AMD 显卡使用 Vulkan 运行库（约 37 MB）。
 - **自适应显存**：首次本地翻译自动下载 `Hy-MT3-7B-Q4_K_M.gguf`（约 4.8 GB）。`LLAMACPP_CTX_SIZE` 与 `LLAMACPP_PARALLEL` 默认为 `auto`，启动时按模型 GGUF 几何参数与空闲显存自动推算并发槽数（每槽默认 `2048` 上下文、单句模式为 `1024`，8 GB 显卡常用 `4–5` 槽，12 GB+ 自动扩展至上限 `8` 槽），也可在 `config/config.json` 填写整数覆盖。
 - **后端选择与离线覆盖**：`GPU_BACKEND` 默认为 `auto`（优先使用 NVIDIA CUDA，未检测到 NVIDIA 显卡时自动使用 AMD Vulkan），必要时可在 `config/config.json` 中手动设为 `cuda` 或 `vulkan`。如需手动提供运行库或权重，可将对应后端的官方 Windows x64 运行库解压到 `./models/runtime/llama-cpp/`（或在 `config/config.json` 设置 `LLAMACPP_SERVER_PATH`），并通过 `LLAMACPP_GGUF_PATH`（或 `LLAMACPP_MODEL_REPO` / `LLAMACPP_MODEL_FILE`）指定本地 GGUF 翻译模型。
 
@@ -104,7 +104,7 @@ API 翻译与本地翻译均按批处理，遇到空译文、原文回显、假�
 
 ### 显卡不可用或显存不足
 
-语音识别与本地翻译优先使用 NVIDIA CUDA 加速（驱动需支持 CUDA 13），无 NVIDIA 显卡时自动使用 AMD 独立显卡的 Vulkan 后端（实验性支持，请使用较新 AMD Adrenalin 驱动），不支持核显或 CPU 回退。语音识别最低需要 4 GB 物理显存（`ASR_MIN_PHYSICAL_VRAM_MB` 默认 `4096`），搭配本地 7B 翻译推荐 8 GB 及以上显存。
+语音识别与本地翻译优先使用 NVIDIA CUDA 加速（驱动需支持 CUDA 12.4 及以上；官方 CUDA 12.4 运行库包含 sm_70 PTX，兼容 Tesla V100 等 Volta 显卡），无 NVIDIA 显卡时自动使用 AMD 独立显卡的 Vulkan 后端（实验性支持，请使用较新 AMD Adrenalin 驱动），不支持核显或 CPU 回退。语音识别最低需要 4 GB 物理显存（`ASR_MIN_PHYSICAL_VRAM_MB` 默认 `4096`），搭配本地 7B 翻译推荐 8 GB 及以上显存。
 
 ### 语音识别与自定义模型
 

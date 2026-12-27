@@ -48,7 +48,7 @@ REQUIRED_BASE_GGML_DLLS = ("ggml.dll", "ggml-base.dll", "llama.dll")
 REQUIRED_CUDA_BACKEND_DLL = "ggml-cuda.dll"
 REQUIRED_VULKAN_DLL = "ggml-vulkan.dll"
 REQUIRED_GGML_DLLS = ("ggml.dll", "ggml-base.dll", "ggml-cuda.dll", "llama.dll")
-REQUIRED_CUDA_DLL = "cublas64_13.dll"
+REQUIRED_CUDA_DLL = "cublas64_12.dll"
 GGML_PROBE_JSON_PREFIX = "JAV_SUB_GGML_DEVICES_JSON:"
 _LIST_DEVICE_RE = re.compile(
     r"^\s*((?:CUDA|Vulkan)\d+)\s*:\s*(.+?)\s*\((\d+)\s*MiB,\s*(\d+)\s*MiB\s+free\)",
@@ -73,25 +73,25 @@ class PinnedRuntimeSpec:
     server_args: tuple[str, ...] = ()
 
 
-PINNED_CUDA13_RUNTIME = PinnedRuntimeSpec(
+PINNED_CUDA124_RUNTIME = PinnedRuntimeSpec(
     version=PINNED_LLAMACPP_VERSION,
     tag=PINNED_LLAMACPP_ABI_TAG,
-    archive_name="llama-b12977-bin-win-cuda-13.5-x64.zip",
+    archive_name="llama-b12977-bin-win-cuda-12.4-x64.zip",
     archive_url=(
         "https://github.com/ggml-org/llama.cpp/releases/download/b12977/"
-        "llama-b12977-bin-win-cuda-13.5-x64.zip"
+        "llama-b12977-bin-win-cuda-12.4-x64.zip"
     ),
-    archive_sha256="9498ee96fc0f1864422d0d9cc82edb0d5e604e3dc1b4dc80560d356a5d623a6e",
-    cudart_name="cudart-llama-bin-win-cuda-13.5-x64.zip",
+    archive_sha256="0a95aeee1a1289fb88b982f40885d9a404a5d924d127c8f8b75e6242a24a9591",
+    cudart_name="cudart-llama-bin-win-cuda-12.4-x64.zip",
     cudart_url=(
         "https://github.com/ggml-org/llama.cpp/releases/download/b12977/"
-        "cudart-llama-bin-win-cuda-13.5-x64.zip"
+        "cudart-llama-bin-win-cuda-12.4-x64.zip"
     ),
-    cudart_sha256="c2bf4cc202bfbaaa7a0b75f5082457c3811326947bb216059b72839d844e9cba",
+    cudart_sha256="8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6",
     backend="cuda",
     display_name="CUDA",
     required_backend_dll=REQUIRED_CUDA_BACKEND_DLL,
-    size_hint="~630 MB",
+    size_hint="~767 MB",
     server_args=(),
 )
 
@@ -116,7 +116,7 @@ PINNED_VULKAN_RUNTIME = PinnedRuntimeSpec(
 
 
 def runtime_spec_for_backend(backend: str) -> PinnedRuntimeSpec:
-    return PINNED_VULKAN_RUNTIME if str(backend or "").strip().lower() == "vulkan" else PINNED_CUDA13_RUNTIME
+    return PINNED_VULKAN_RUNTIME if str(backend or "").strip().lower() == "vulkan" else PINNED_CUDA124_RUNTIME
 
 
 _RUNTIME_LOCK = threading.Condition(threading.Lock())
@@ -956,14 +956,14 @@ def select_runtime_spec(
     if pref == "vulkan" or (gpus and gpus[0].backend == "vulkan"):
         return (PINNED_VULKAN_RUNTIME, gpus)
     if pref == "cuda" or (gpus and gpus[0].backend == "cuda"):
-        return (PINNED_CUDA13_RUNTIME, gpus)
+        return (PINNED_CUDA124_RUNTIME, gpus)
     if (
         paths is not None
         and (paths.runtime_llama_dir / REQUIRED_VULKAN_DLL).is_file()
         and not (paths.runtime_llama_dir / REQUIRED_CUDA_BACKEND_DLL).is_file()
     ):
         return (PINNED_VULKAN_RUNTIME, gpus)
-    return (PINNED_CUDA13_RUNTIME, gpus)
+    return (PINNED_CUDA124_RUNTIME, gpus)
 
 
 def _runtime_missing_reason(
@@ -1385,9 +1385,10 @@ def ensure_llama_runtime(
 
         with build_sync_http_client(snapshot, timeout_s=120.0) as client:
             if spec.backend == "cuda" and reason == "missing_cudart" and runtime_dir.is_dir():
-                # In-place repair: copy existing verified runtime and add companion cudart DLLs.
+                # In-place repair: copy existing verified runtime (excluding CUDA runtime DLLs
+                # so cudart from an older major version cannot mix with the pinned one).
                 for item in runtime_dir.iterdir():
-                    if item.is_file():
+                    if item.is_file() and not (item.name.startswith("cu") and item.name.endswith(".dll")):
                         shutil.copy2(item, stage_extract / item.name)
             else:
                 core_zip = stage_root / spec.archive_name
@@ -1403,13 +1404,13 @@ def ensure_llama_runtime(
                 _extract_zip_flat_or_safe(core_zip, stage_extract)
                 core_zip.unlink(missing_ok=True)
 
-                # Reuse existing CUDA 13 cudart DLLs on version upgrades when available.
+                # Reuse existing CUDA 12 cudart DLLs on version upgrades when available.
                 if (
                     spec.backend == "cuda"
                     and runtime_dir.is_dir()
                     and (runtime_dir / REQUIRED_CUDA_DLL).is_file()
                 ):
-                    for dll in runtime_dir.glob("cu*.dll"):
+                    for dll in runtime_dir.glob("cu*12*.dll"):
                         target_dll = stage_extract / dll.name
                         if not target_dll.exists():
                             shutil.copy2(dll, target_dll)
@@ -1450,7 +1451,7 @@ def ensure_llama_runtime(
                     "本地 Vulkan 推理运行库未能识别到可用的 AMD Vulkan 独立显卡，请更新 AMD 显卡驱动。"
                 )
             raise FatalCudaError(
-                "本地 CUDA 推理运行库未能识别到 NVIDIA GPU，请更新显卡驱动（需支持 CUDA 13）。"
+                "本地 CUDA 推理运行库未能识别到 NVIDIA GPU，请更新显卡驱动（需支持 CUDA 12.4 及以上，含 Volta sm_70 / V100）。"
             )
         devices = [
             f"{d['name']}: {d['description']} ({d['total_mb']} MiB, {d['free_mb']} MiB free)"

@@ -33,7 +33,7 @@ powershell -ExecutionPolicy Bypass -File packaging/build_setup.ps1 -Clean -Requi
 - `README.txt`：随包附带的使用说明（来自 `packaging/setup-readme.txt`）
 - `release-files.json`：发版文件索引，升级时用于将旧版废弃程序文件移至 `tmp/upgrade-leftovers/`
 
-Python 运行环境（约 75 MB 锁定 `.venv`）、Windows x64 `llama.cpp`（`b12977`）推理运行库（`models/runtime/llama-cpp/`，NVIDIA 为 CUDA 13.5 + `cudart`，AMD 为 Vulkan）及 GGUF 模型权重（`MOSS-Transcribe-Diarize-JA-NSFW-BF16`、`Hy-MT3-7B-Q4_K_M`）均在用户本机按需下载，并在升级时自动保留。
+Python 运行环境（约 75 MB 锁定 `.venv`）、Windows x64 `llama.cpp`（`b12977`）推理运行库（`models/runtime/llama-cpp/`，NVIDIA 为 CUDA 12.4 + `cudart`，含 Volta sm_70 / Tesla V100 兼容 kernel；AMD 为 Vulkan）及 GGUF 模型权重（`MOSS-Transcribe-Diarize-JA-NSFW-BF16`、`Hy-MT3-7B-Q4_K_M`）均在用户本机按需下载，并在升级时自动保留。
 
 ### 常用构建参数
 

@@ -1323,7 +1323,7 @@ def test_hub_vulkan_runtime_selection_legacy_cuda_compat_and_install(
     rt_dir.mkdir(parents=True, exist_ok=True)
     server_name = "llama-server.exe" if os.name == "nt" else "llama-server"
     (rt_dir / server_name).write_bytes(b"srv")
-    for dll in ("ggml.dll", "ggml-base.dll", "ggml-cuda.dll", "llama.dll", "cublas64_13.dll"):
+    for dll in ("ggml.dll", "ggml-base.dll", "ggml-cuda.dll", "llama.dll", "cublas64_12.dll"):
         (rt_dir / dll).write_bytes(b"dll")
     (rt_dir / "install-meta.json").write_text(
         json.dumps({"version": hub_mod.PINNED_LLAMACPP_VERSION, "tag": hub_mod.PINNED_LLAMACPP_ABI_TAG, "cudart_installed": True}),
