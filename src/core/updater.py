@@ -33,8 +33,8 @@ from core.settings import SettingsManager
 
 logger = logging.getLogger(__name__)
 
-GITHUB_LATEST_RELEASE_URL = "https://api.github.com/repos/jaykwok/jav-sub/releases/latest"
-GITHUB_RELEASES_PAGE_URL = "https://github.com/jaykwok/jav-sub/releases"
+GITHUB_LATEST_RELEASE_URL = "https://api.github.com/repos/seusz/jav-sub/releases/latest"
+GITHUB_RELEASES_PAGE_URL = "https://github.com/seusz/jav-sub/releases"
 GITHUB_RELEASES_LATEST_PAGE_URL = f"{GITHUB_RELEASES_PAGE_URL}/latest"
 UPDATE_ARCHIVE_NAME = "jav-sub-windows-x64.zip"
 UPDATE_SHA256_NAME = "jav-sub-windows-x64.zip.sha256"

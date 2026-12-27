@@ -2,7 +2,7 @@
 
 **为日语视频一键生成日文、中文或双语 SRT 字幕。** 在本机桌面窗口选好视频，自动完成日语识别、时间轴对齐、翻译（本地或 API）与字幕排版导出。
 
-[**⬇ 下载 Windows 发布包**](https://github.com/jaykwok/jav-sub/releases/latest/download/jav-sub-windows-x64.zip) · [版本说明](https://github.com/jaykwok/jav-sub/releases/latest) · [快速开始](#快速开始) · [翻译模式](#选择翻译模式) · [升级与模型更新](#升级与模型更新) · [常见问题](#常见问题)
+[**⬇ 下载 Windows 发布包**](https://github.com/seusz/jav-sub/releases/latest/download/jav-sub-windows-x64.zip) · [版本说明](https://github.com/seusz/jav-sub/releases/latest) · [快速开始](#快速开始) · [翻译模式](#选择翻译模式) · [升级与模型更新](#升级与模型更新) · [常见问题](#常见问题)
 
 > **适用环境**：Windows 10/11 + NVIDIA（CUDA 12.4 及以上，含 Volta sm_70 / Tesla V100）或 AMD（Vulkan，实验性支持）独立显卡（推荐 ≥ 8 GB 显存）。字幕默认保存到视频所在目录。
 
@@ -46,7 +46,7 @@
 
 ## 快速开始
 
-1. **下载并启动**：下载 [`jav-sub-windows-x64.zip`](https://github.com/jaykwok/jav-sub/releases/latest/download/jav-sub-windows-x64.zip)，解压到普通文件夹后双击 `jav-sub.exe`。首次启动会测速并询问代理，随后自动装好依赖并打开窗口。
+1. **下载并启动**：下载 [`jav-sub-windows-x64.zip`](https://github.com/seusz/jav-sub/releases/latest/download/jav-sub-windows-x64.zip)，解压到普通文件夹后双击 `jav-sub.exe`。首次启动会测速并询问代理，随后自动装好依赖并打开窗口。
 2. **添加视频或日文 SRT 与字幕输出（①）**：点击左侧 **视频与字幕**（支持多选、拖拽或添加文件夹，也可直接导入已有日文 `.srt` 跳过识别仅执行翻译），在 **字幕输出** 选择仅译文、双语或仅日文（自动记住上次选择）。保存位置留空则输出到同目录；批量提交若检测到目标位置已有同名字幕，会弹出确认框选择 **跳过已有**、**另存新文件** 或 **覆盖**。
 3. **配置翻译（②）**：默认启用 **本地翻译**（零配置、免费离线，目标语言默认简体中文），可直接开始任务；如需改用 **API 翻译**、切换 **翻译风格** 或微调默认译词与术语表，展开 **翻译设置** 修改并保存。
 4. **管理队列并复用字幕（③ → ④）**：点击 **开始任务**，任务按「运行中 → 待处理/已暂停（按实际执行顺序）→ 已结束」分组展示；批量处理时可在列表顶部一键 **全部暂停 / 全部开始**，或在排队/已暂停任务卡点 **下一个** 提前到队首。完成后可点 **播放**、**打开文件夹**，或点击 **`···`** 直接基于归档秒速导出译文 / 双语 / 日文字幕、另存到其他文件夹，或按新翻译设置 **重新翻译**（跳过语音识别）。

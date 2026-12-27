@@ -1027,9 +1027,9 @@ def test_updater_rate_limit_redirect_fallback_and_friendly_errors(
     ws.ensure_runtime_dirs()
     (ws.root / "pyproject.toml").write_text('[project]\nname = "jav-sub"\nversion = "1.1.4"\n', encoding="utf-8")
 
-    api_url = "https://api.github.com/repos/jaykwok/jav-sub/releases/latest"
-    latest_page = "https://github.com/jaykwok/jav-sub/releases/latest"
-    scenario: dict[str, Any] = {"api_status": 403, "api_headers": {"x-ratelimit-remaining": "0"}, "api_body": "rate limit exceeded", "redirect_to": "https://github.com/jaykwok/jav-sub/releases/tag/v1.1.5", "page_hits": 0}
+    api_url = "https://api.github.com/repos/seusz/jav-sub/releases/latest"
+    latest_page = "https://github.com/seusz/jav-sub/releases/latest"
+    scenario: dict[str, Any] = {"api_status": 403, "api_headers": {"x-ratelimit-remaining": "0"}, "api_body": "rate limit exceeded", "redirect_to": "https://github.com/seusz/jav-sub/releases/tag/v1.1.5", "page_hits": 0}
 
     def _handler(req: httpx.Request) -> httpx.Response:
         url = str(req.url)
@@ -1053,7 +1053,7 @@ def test_updater_rate_limit_redirect_fallback_and_friendly_errors(
     assert st["update_available"] is True
     assert st["latest_version"] == "1.1.5"
     assert st["error_detail"] == ""
-    assert st["html_url"] == "https://github.com/jaykwok/jav-sub/releases/tag/v1.1.5"
+    assert st["html_url"] == "https://github.com/seusz/jav-sub/releases/tag/v1.1.5"
     assert st["download_url"].endswith("/releases/download/v1.1.5/jav-sub-windows-x64.zip")
     assert st["light_download_url"].endswith("/releases/download/v1.1.5/jav-sub-update.zip")
     assert st["manifest_url"].endswith("/releases/download/v1.1.5/release-manifest.json")

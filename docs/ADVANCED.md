@@ -170,7 +170,7 @@ API 翻译与本地翻译均按批处理，遇到空译文、原文回显、假�
 ```powershell
 winget install --id Gyan.FFmpeg --exact
 
-git clone https://github.com/jaykwok/jav-sub.git
+git clone https://github.com/seusz/jav-sub.git
 cd jav-sub
 
 $env:PYTHONIOENCODING = "utf-8"
@@ -183,6 +183,6 @@ uv run --no-sync python launcher.py
 
 ## 反馈问题
 
-请在 [GitHub Issues](https://github.com/jaykwok/jav-sub/issues) 提交反馈，说明所用模式与复现步骤，并附上 `logs/` 中对应的 `.run.log`、`app-<PID>.log` 或 `asr-worker-*.log` 报错片段。
+请在 [GitHub Issues](https://github.com/seusz/jav-sub/issues) 提交反馈，说明所用模式与复现步骤，并附上 `logs/` 中对应的 `.run.log`、`app-<PID>.log` 或 `asr-worker-*.log` 报错片段。
 
 > 提交反馈时请勿附带 API Key 或 `config/config.json`。
